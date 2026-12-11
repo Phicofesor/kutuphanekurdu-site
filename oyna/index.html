@@ -1965,7 +1965,7 @@ let WEB_SESSIZ = false;
 const KAYIT_HEDIYE = 250;       // kayıt olana bir kez jeton (yer tutucu miktar)
 const BOS_EN_COK = 4;           // panelde bir satırda gösterilen boş yuva sayısı
 const SURUM = '0.9';
-const OYUN_SURUM = 'v74';
+const OYUN_SURUM = 'v76';
 const YONETICI_KOD = '7238';
 // Yönetici modu yalnızca Çağrı'nın Google hesabıyla açılır (e-posta düz yazılmaz, özeti tutulur).
 const YON_IZ = ['1c3j8x0'];
@@ -2109,7 +2109,7 @@ const KUTUPHANELER = [
   { ad: 'Beyazıt Devlet Kütüphanesi', yer: 'İstanbul', tema: 'kum', altin: 'Lale Desenli Altın Kitap',
     bekci: { ad: 'Mum Bekçi', img: 'bekci-1', soz: 'Şşş… Ben Mum Bekçi. Bu kubbelerin altında 1884’ten beri mum yanar; cevapsız kimse geçmez.' } },
   { ad: 'Rami Kütüphanesi', yer: 'İstanbul', tema: 'demir', altin: 'Kemerli Altın Kitap',
-    bekci: { ad: 'Mochalina', img: 'bekci-2', soz: 'Miyav. Ben Mochalina. Bu kışla gece gündüz açık; ama Altın Kitap yalnızca sözü bilene açılır.' } },
+    bekci: { ad: 'Minnoş', img: 'bekci-2', soz: 'Miyav. Ben Minnoş. Bu kışla gece gündüz açık; ama Altın Kitap yalnızca sözü bilene açılır.' } },
   { ad: 'Atatürk Kitaplığı', yer: 'İstanbul', tema: 'beyaz', altin: 'Kırmızı Ciltli Altın Kitap',
     bekci: { ad: 'Bayan Daktilo', img: 'bekci-3', soz: 'Tak tak tak! Ben Bayan Daktilo. Bu kitaplıkta yazılmamış söz kalmasın!' } },
   { ad: 'Stuttgart Şehir Kütüphanesi', yer: 'Almanya', tema: 'gotik', altin: 'Beyaz Küp Altın Kitap',
@@ -3330,7 +3330,7 @@ function ekranOyun() {
       <div class="baslik-blok"><span class="etiket">${bolumEtiket(b)}</span><span class="alt-baslik sigdir">${GUNLUK_MU(b.id) ? 'Her gün yeni kelime' : kutuphane(b.id).ad.replace(' Kütüphanesi', '')}${BOSS(b.id) ? ' · Bekçi' : RAF_SONU(b.id) ? ' · Nadir Kitap' : ''}</span></div>
       <span class="bosluk"></span>
       ${kalpler()}
-      <button class="sirada${d.yildiz >= GEREK(b.id) ? ' hazir' + (GUNLUK_MU(b.id) ? ' gunluk-parla' : '') : ''}" data-a="siradaki">${BOSS(b.id) && d.yildiz < 2 ? 'Bekçi · ' + d.yildiz + '/2 yıldız' : GUNLUK_MU(b.id) ? 'Bitir' : 'Sıradaki Bölüm'}</button>
+      <button class="sirada${d.yildiz >= GEREK(b.id) ? ' hazir gunluk-parla' : ''}" data-a="siradaki">${BOSS(b.id) && d.yildiz < 2 ? 'Bekçi · ' + d.yildiz + '/2 yıldız' : GUNLUK_MU(b.id) ? 'Bitir' : 'Sıradaki Bölüm'}</button>
     </div>
     <div class="ilerleme">
       <div class="ilerleme-satir">
@@ -4194,7 +4194,7 @@ function ekranMagaza() {
 const HESAP_AD = { facebook: 'Facebook', apple: 'Apple', google: 'Google', misafir: 'Misafir' };
 function yoneticiHtml() {
   const r = YEREL_BILGI.reklam;
-  const rd = r ? `Hazır: ${r.hazir ? 'evet' : 'hayır'} · izin: ${r.izin || '?'} · ödüllü: ${r.odullu ? 'yüklü' : 'yok'} · geçiş: ${r.gecis ? 'yüklü' : 'yok'}${r.hata ? ' · son hata: ' + r.hata : ''}` : (window.ReactNativeWebView ? 'Telefondan bilgi gelmedi' : 'Tarayıcıda reklam yok');
+  const rd = r ? `Hazır: ${r.hazir ? 'evet' : 'hayır'} · izin: ${r.izin || '?'} · ödüllü: ${r.odullu ? 'yüklü' : r.odulluYukleniyor ? 'yükleniyor' : 'yok'} · geçiş: ${r.gecis ? 'yüklü' : r.gecisYukleniyor ? 'yükleniyor' : 'yok'}${r.ekranda ? ' · reklam ekranda' : ''}${r.hata ? ' · son hata: ' + r.hata : ''}` : (window.ReactNativeWebView ? 'Telefondan bilgi gelmedi' : 'Tarayıcıda reklam yok');
   return `<div class="yonetici"><div class="yn-baslik">Yönetici · yalnızca senin hesabında görünür</div>
     <button class="ayar" data-a="ayar" data-k="kilitliGoster" aria-pressed="${!P.kilitliGoster}"><span>Her şey açık<small>Tüm bölümler, kütüphaneler, jokerler, avatarlar ve kıyafetler açık; can gitmez. Bölüm ve soru ekranında ⚡ ile anında geçersin. Kapatınca oyunu normal oyuncu gibi görürsün.</small></span><span class="anahtar" aria-hidden="true"></span></button>
     <button class="ayar" data-a="ayar" data-k="gelistirici" aria-pressed="${P.gelistirici}"><span>Soru bilgileri<small>Soru ekranında kaynak, zorluk ve sayılar</small></span><span class="anahtar" aria-hidden="true"></span></button>
@@ -4409,10 +4409,10 @@ function pencereHtml() {
     const b = bolum(); const o = S.oyun; const d = durum(b, o ? o.bulunan : []);
     const hepsi = S.gectinTur === 'hepsi';
     return kap(`<div class="gectin-ust">${ik.yildizK(Math.max(1, Math.min(6, d.mukemmel ? 6 : d.yildiz)), 64, true)}</div>
-      <h2 id="p-baslik">${hepsi ? 'Bütün kelimeleri buldun!' : 'Bölümü geçtin!'}</h2>
-      <p>${hepsi ? 'Bu bölümde bulunacak kelime kalmadı. Sıradaki bölüme geçebilirsin.' : '<b>' + d.yildiz + ' yıldız</b> kazandın. İstersen şimdi sıradaki bölüme geç, istersen kalıp daha çok yıldız topla; artık hata can götürmez.'}</p>
+      <h2 id="p-baslik">${hepsi ? 'Bütün kelimeleri buldun!' : '5 yıldız!'}</h2>
+      <p>${hepsi ? 'Bu bölümde bulunacak kelime kalmadı. Sıradaki bölüme geçebilirsin.' : 'Bu bölümün <b>5 yıldızını</b> da topladın. İstersen şimdi sıradaki bölüme geç, istersen kalıp kalan kelimeleri bul.'}</p>
       <button class="btn btn-ana btn-tam" data-a="gectinGit">Sıradaki Bölüm</button>
-      ${hepsi ? '' : '<button class="btn btn-ikinci btn-tam" data-a="pencereKapat">Devam et, yıldız topla</button>'}`);
+      ${hepsi ? '' : '<button class="btn btn-ikinci btn-tam" data-a="pencereKapat">Devam et, kelime bul</button>'}`);
   }
   if (S.pencere === 'kota') {
     const id = S.kotaId; const gerek = kotaGerek(id), var_ = kotaVar(id);
@@ -5016,11 +5016,12 @@ function gonder() {
   gectinSor(o, b, once, d, kuyruk);
 }
 // v70: bölüm geçilince (ve bütün kelimeler bulununca) pencere kendiliğinden açılır: Sıradaki Bölüm ya da devam.
+// v75 (28 Kas 2026, Çağrı): ilk yıldızda (bekçide 2. yıldızda) pencere açılmaz; Sıradaki Bölüm düğmesi açılır ve yanıp söner.
+// Pencere 5. yıldızda açılır; sonra bütün kelimeler bulunursa "Bütün kelimeleri buldun" penceresi bir kez daha açılır.
 function gectinSor(o, b, once, d, kuyruk) {
-  const gerek = GEREK(b.id);
-  const ilk = once.yildiz < gerek && d.yildiz >= gerek;
+  const bes = once.yildiz < 5 && d.yildiz >= 5;
   const hepsi = d.mukemmel && !once.mukemmel;
-  if (!ilk && !hepsi) return;
+  if (!bes && !hepsi) return;
   if (GUNLUK_MU(b.id)) return;   // 25 Kas 2026 (Çağrı): günlükte pencere açılmaz; Bitir düğmesi parlar, oyuncu istediği zaman bitirir
   const ac = () => {
     if (S.ekran !== 'oyun' || S.oyun !== o || S.gecis) return;
@@ -5156,7 +5157,7 @@ function bitir(reklamla) {
   if (ys >= 1 && onceki === 0) yerelSonrasi(b.id, ys);
   ciz();
   setTimeout(() => { const t = 'sonuc' + (d.mukemmel ? 6 : Math.max(1, ys)); ses(TAMPON[t] || (ASSET.ses && ASSET.ses[t]) ? t : d.mukemmel ? 'mukemmel' : ys >= 3 ? 'sonuc345' : 'sonuc'); }, 150);
-  setTimeout(() => { if (S.sonuc) ses(POZ_SES[sonucPoz(S.sonuc, b)]); }, 1300);
+  setTimeout(() => { if (S.sonuc) ses(POZ_SES[sonucPoz(S.sonuc, b)]); }, 1300);   // v75: oyuncu 1,3 sn içinde sonuç ekranından çıkarsa sesi atla
 }
 
 function gunlukBitir(b, o, d, ys) {
@@ -5340,9 +5341,10 @@ function yerelReklam(tur, odul) {
   reklamBekleyen = r;
   if (tur === 'odullu') { mesaj('Reklam açılıyor…', 'bilgi'); ciz(); }
   yerel({ t: 'reklam', tur: tur });
-  // Telefondan 12 sn içinde cevap gelmezse (ve reklam ekranda değilse) bekleme bırakılır.
+  // Telefondan 16 sn içinde cevap gelmezse (ve reklam ekranda değilse) bekleme bırakılır.
+  // (v75: telefon, hazır olmayan ödüllü reklamı 8 sn'ye kadar bekleyebiliyor; sınır 12 sn'den 16 sn'ye çıktı.)
   const bak = () => { if (reklamBekleyen !== r) return; if (ARKADA) { setTimeout(bak, 4000); return; } window.reklamSonuc({ ok: false, neden: 'hata' }); };
-  setTimeout(bak, 12000);
+  setTimeout(bak, 16000);
   return true;
 }
 window.reklamSonuc = (s) => {
