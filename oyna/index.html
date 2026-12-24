@@ -1442,6 +1442,12 @@ body.ekran-oyun .ilerleme, body.ekran-oyun .bulunan-panel, body.ekran-oyun .ikon
 .logo-sahne.maxli { margin-top: 0; padding-top: clamp(128px, 34vw, 172px); }
 .max-logo { bottom: 24%; width: clamp(150px, 42vw, 210px); }
 .menu-yan { top: var(--yan-ust, calc(max(14px, env(safe-area-inset-top)) + 330px)); gap: 6px; }
+
+/* web ana menüsü */
+.web-menu .logo-sahne.maxli { padding-top: 0; margin-top: 0; }
+.web-logo { display: block; width: 240px; height: auto; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
+.web-menu .max-logo { bottom: auto; aspect-ratio: auto; }
+.web-menu .menu-ekran .logo-blok { margin: 0; }
 </style>
 
 <div class="app" id="app"></div>
@@ -1988,7 +1994,7 @@ let WEB_SESSIZ = false;
 const KAYIT_HEDIYE = 250;       // kayıt olana bir kez jeton (yer tutucu miktar)
 const BOS_EN_COK = 4;           // panelde bir satırda gösterilen boş yuva sayısı
 const SURUM = '0.9';
-const OYUN_SURUM = 'v80';
+const OYUN_SURUM = 'v81';
 const YONETICI_KOD = '7238';
 // Yönetici modu yalnızca Çağrı'nın Google hesabıyla açılır (e-posta düz yazılmaz, özeti tutulur).
 const YON_IZ = ['1c3j8x0'];
@@ -2018,8 +2024,26 @@ window.bildirimSonuc = (r) => { if (r && r.izin === 'denied') { P.bildirim = fal
 window.puanlaSonuc = () => {};
 const ilerlemeSeviye = (v) => { const en = (v && v.en) || P.en || {}; return Object.keys(en).filter((k) => en[k] >= 1).length; };
 let bulutZaman = null;
-function bulutGonder() { clearTimeout(bulutZaman); bulutZaman = null; if (!hesapAcik() || !girisli()) return; yerel({ t: 'bulutYaz', veri: P, seviye: ilerlemeSeviye() }); }
+function bulutGonder() { clearTimeout(bulutZaman); bulutZaman = null; if (!hesapAcik() || !girisli()) return; yerel({ t: 'bulutYaz', veri: P, seviye: ilerlemeSeviye(), imza: kayitImza(P) }); }
 function bulutPlanla() { if (!hesapAcik() || !girisli() || bulutZaman) return; bulutZaman = setTimeout(bulutGonder, 20000); }
+// v81 (24 Aralık 2026): aynı hesap telefonda ve web'de oynanabiliyor. Kaydın özeti (imza) sayesinde "burada gönderilmemiş ilerleme var mı" anlaşılır.
+const IMZA_DISI = { kayitZaman: 1, bulutSon: 1, hak: 1, hakZaman: 1, hesap: 1, sahip: 1, donem: 1 };
+function duzYaz(v) { if (v === null || typeof v !== 'object') return JSON.stringify(v) || 'null'; if (Array.isArray(v)) return '[' + v.map(duzYaz).join() + ']'; return '{' + Object.keys(v).sort().map((k) => (v[k] === undefined ? '' : k + ':' + duzYaz(v[k]))).join() + '}'; }
+function kayitImza(p) { const o = {}; Object.keys(p).forEach((k) => { if (!IMZA_DISI[k]) o[k] = p[k]; }); const t = duzYaz(o); let x = 5381; for (let i = 0; i < t.length; i++) x = (Math.imul(x, 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(36) + '.' + t.length; }
+// Hesap başka cihazda ilerlemişse: buluttaki kayıt daha ileri ya da eşitse ve burada gönderilmemiş ilerleme yoksa kendiliğinden alınır; değilse oyuncuya sorulur.
+window.bulutGeldi = (b, kirli, tamam) => {
+  if (!b || !b.veri || typeof b.veri !== 'object') { tamam(false); return; }
+  const sessiz = !kirli && (b.seviye || 0) >= ilerlemeSeviye();
+  if ((sessiz ? ['acilis', 'menu', 'ayarlar', 'kitaplik', 'profil', 'magaza'] : ['menu']).indexOf(S.ekran) === -1 || S.pencere) { setTimeout(() => { if (girisli()) window.bulutGeldi(b, kirli, tamam); }, 1500); return; }
+  if (sessiz) { const s = P.sahip; bulutYukle(b); P.sahip = P.sahip || s; kaydet(); tamam(true); ciz(); return; }
+  S.bulutAday = b; S.bulutSahip = P.sahip; S.girisR = { ok: true }; S.girisDonus = null; S.bulutTamam = tamam; S.pencere = 'bulutSec'; ciz();
+};
+// Telefon uygulaması açılışta buluttaki kaydı ve son bildiği özeti gönderir (hesap.ts bulutEsitle).
+let bulutBakiliyor = '';
+window.bulutBak = (r) => {
+  const b = r && r.bulut; if (!b || bulutBakiliyor === b.guncelleme) return; bulutBakiliyor = b.guncelleme;
+  window.bulutGeldi(b, kayitImza(P) !== r.imza, (alindi) => { bulutBakiliyor = ''; yerel({ t: 'bulutTamam', zaman: b.guncelleme, imza: alindi ? kayitImza(P) : '' }); });
+};
 window.bulutYazSonuc = (r) => { P.bulutSon = r && r.ok ? Date.now() : P.bulutSon; };
 const GIRIS_HATA = { internet: 'İnternet bağlantısı gerekli. Bağlanıp tekrar dene.', 'destek-yok': 'Giriş için uygulamanın yeni sürümü gerekli.' };
 // Hesap başına ilerleme (3 Kasım): telefondaki ilerlemenin sahibi P.sahip'te tutulur.
@@ -2029,7 +2053,7 @@ function temizBasla() {
   P = Object.assign(varsayilan(), k); P.ilkGun = Date.now(); P.gunluk = {}; P.seri = { son: null, gun: 0 };
 }
 function girisDevam(r) {
-  if (S.bulutTamam) { const t = S.bulutTamam; S.bulutTamam = null; t(); }
+  if (S.bulutTamam) { const t = S.bulutTamam; S.bulutTamam = null; t(false); }
   const hedef = S.girisDonus || 'menu';
   const hediye = !P.kayitHediye;
   if (hediye) { P.jeton += KAYIT_HEDIYE; P.kayitHediye = true; }
@@ -2046,6 +2070,13 @@ function bulutYukle(b) {
   P.gunluk = P.gunluk || {}; P.seri = P.seri || { son: null, gun: 0 };
 }
 window.girisSonuc = (r) => {
+  girisIsle(r);
+  if (!r || !r.ok) return;
+  // Oyuncu iki kayıttan birini seçene kadar buluta hiçbir şey yazılmaz.
+  const t = () => yerel({ t: 'bulutTamam', zaman: r.bulut ? r.bulut.guncelleme : '', imza: '' });
+  if (S.pencere === 'bulutSec') S.bulutTamam = t; else t();
+};
+const girisIsle = (r) => {
   S.girisBekle = null;
   if (!r || !r.ok) { if (r && r.hata !== 'iptal') mesaj(GIRIS_HATA[r && r.hata] || 'Giriş yapılamadı. Biraz sonra tekrar dene.', 'kotu'); ciz(); return; }
   const id = String(r.id || ''); const sahip = String(P.sahip || '');
@@ -2067,14 +2098,6 @@ window.girisSonuc = (r) => {
 };
 window.girisBasladi = () => { S.girisBekle = 'google'; mesaj('', 'bilgi'); ciz(); };
 window.oturumBitti = () => { P.hesap = { tur: 'misafir' }; kaydet(); mesaj('Oturumun kapandı. Ayarlar’dan yeniden giriş yapabilirsin.', 'bilgi'); ciz(); };
-// Hesabın başka cihazda (ör. telefonda) ilerlemişse: buluttaki kayıt daha ileri ya da eşitse ve burada gönderilmemiş ilerleme yoksa kendiliğinden alınır; değilse oyuncuya sorulur.
-window.bulutGeldi = (b, kirli, tamam) => {
-  const sessiz = !kirli && (b.seviye || 0) >= ilerlemeSeviye();
-  if ((sessiz ? ['acilis', 'menu', 'ayarlar', 'kitaplik', 'profil', 'magaza'] : ['menu']).indexOf(S.ekran) === -1 || S.pencere) { setTimeout(() => window.bulutGeldi(b, kirli, tamam), 1500); return; }
-  if (!b.veri || typeof b.veri !== 'object') { tamam(); return; }
-  if (sessiz) { const s = P.sahip; bulutYukle(b); P.sahip = P.sahip || s; kaydet(); tamam(true); ciz(); return; }
-  S.bulutAday = b; S.bulutSahip = P.sahip; S.girisR = { ok: true }; S.girisDonus = null; S.bulutTamam = tamam; S.pencere = 'bulutSec'; ciz();
-};
 window.hesapSilSonuc = (r) => {
   S.silBekle = false;
   if (r && r.ok) { P.hesap = { tur: 'misafir' }; kaydet(); S.pencere = null; mesaj('Hesabın ve buluttaki kayıtların silindi. Bu ' + BURADA + ' misafir olarak devam ediyorsun.', 'iyi'); }
@@ -2285,7 +2308,7 @@ function yilbasiMi() {
   try {
     if (window.YB_ZORLA !== undefined) return !!window.YB_ZORLA;
     const d = new Date(), ay = d.getMonth(), gun = d.getDate();
-    return (ay === 11 && gun >= 13) || (ay === 0 && gun <= 3);
+    return (ay === 11 && gun >= 13) || (ay === 0 && gun <= 12);
   } catch (e) { return false; }
 }
 function ybMaxResim() {
@@ -2882,7 +2905,26 @@ function bitisVideo() {
 // v69b: logo Max'i kalıcı öğe (yeniden çizimde durmasın): 1. klip (oturuyor) döner; arada 2. (saklanıp çıkıyor) ya da 3. (kitap okuyor) girer.
 let MAX_LOGO = null;
 // Yan ikonlar logonun bittiği yerin hemen altından başlasın; OYNA düğmesine taşarsa yukarı sıkışmasın, aralık daralsın.
+function webMenuYeri() {
+  const im = document.querySelector('.web-logo'), oyna = document.querySelector('.menu-oyna'), sahne = document.querySelector('.logo-sahne'), kok = im && im.closest('.ekran');
+  if (!im || !oyna || !kok) return false;
+  document.body.classList.add('web-menu');
+  im.style.height = im.style.width = '10px'; { const m0 = document.querySelector('.max-logo'); if (m0) { m0.style.height = '10px'; m0.style.top = '0'; } } // ölçerken yer kaplamasınlar
+  // Yakınlaştırılmış sayfada (tablet, büyük ekran) da doğru olsun diye ölçüler ekranın kendi birimine çevrilir.
+  const kr = kok.getBoundingClientRect(), z = kr.height / kok.offsetHeight || 1, ust = (sahne.getBoundingClientRect().top - kr.top) / z, sinir = (oyna.getBoundingClientRect().top - kr.top) / z;
+  const sol = document.querySelector('.menu-yan.sol'), ikon = sol.offsetHeight, oran = (im.naturalHeight / im.naturalWidth) || (770 / 900);
+  const bos = sinir - ust - ikon - 26; // logoya kalan yükseklik
+  const h = Math.max(110, Math.min(bos, kok.offsetWidth * .86 * oran, 330));
+  im.style.height = h + 'px'; im.style.width = (h / oran) + 'px';
+  const alt = ust + h + 12;
+  const o = Math.min(1, Math.max(.6, (sinir - 8 - alt) / ikon));
+  document.querySelectorAll('.menu-yan').forEach((n) => { n.style.setProperty('--yan-ust', alt + 'px'); n.style.transformOrigin = 'top center'; n.style.transform = o < 1 ? 'scale(' + o.toFixed(3) + ')' : ''; });
+  const m = document.querySelector('.max-logo');
+  if (m) { const mh = Math.min(sinir - alt + 14, 300, (kok.offsetWidth - 150) * 1.2); m.style.height = mh + 'px'; m.style.width = (mh / 1.2) + 'px'; m.style.top = (sinir - mh + 6 - ust) + 'px'; }
+  return true;
+}
 function yanIkonYeri() {
+  if (WEB && webMenuYeri()) { const im = document.querySelector('.web-logo'); if (!im.complete) im.addEventListener('load', webMenuYeri, { once: true }); return; }
   const logo = document.querySelector('.logo-sahne .menu-logo'), ek = document.querySelector('.ekran-menu, .menu') || document.body;
   if (!logo) return;
   const kok = logo.closest('.ekran') || document.documentElement, ust = kok.getBoundingClientRect().top;
@@ -2931,7 +2973,7 @@ function ekranMenu() {
     ${menuArka()}${menuCanli()}
     <div class="ust"><button class="profil-btn av-mini yan-profil" data-a="git" data-s="profil" aria-label="Profil ve istatistikler"><img src="${avatarSrc()}" alt=""></button>${jetonRozet()}${kumbaraRozet()}<span class="bosluk"></span>${window.ReactNativeWebView && YEREL_BILGI.cevrimici === false ? '<span class="cevrimdisi" title="İnternet yok; oyun çevrimdışı oynanıyor">Çevrimdışı</span>' : ''}${hakRozet()}</div>
     <div class="menu-orta">
-      <div class="logo-sahne${ASSET.video && ASSET.video.maxLogo1 ? ' maxli' : ''}">${ASSET.video && ASSET.video.maxLogo1 ? `<div class="max-logo" data-a="maxDokun"></div>` : ''}<div class="logo-blok menu-logo" role="img" aria-label="${OYUN_ADI}"><div class="logo-yazi"><span>KELİME</span><span>BEKÇİLERİ</span></div></div></div>
+      <div class="logo-sahne${ASSET.video && ASSET.video.maxLogo1 ? ' maxli' : ''}">${ASSET.video && ASSET.video.maxLogo1 ? `<div class="max-logo" data-a="maxDokun"></div>` : ''}<div class="logo-blok menu-logo" role="img" aria-label="${OYUN_ADI}">${WEB && ASSET.img['logo-kb'] ? `<img class="web-logo" src="${(yilbasiMi() && ASSET.img['yb-logo']) || ASSET.img['logo-kb']}" alt="">` : '<div class="logo-yazi"><span>KELİME</span><span>BEKÇİLERİ</span></div>'}</div></div>
       ${ASSET.video && ASSET.video.maxMenu && !(ASSET.video.maxLogo1) ? `<div class="max-pencere" data-a="maxDokun"><video id="max-menu-video" src="${ASSET.video.maxMenu}" autoplay muted loop playsinline aria-hidden="true"></video></div>` : ''}
     </div>
     <nav class="menu-yan sol" aria-label="Menü">
@@ -5947,6 +5989,7 @@ function arkaPlan(gizli, kaynak) {
   } catch (e) {}
 }
 window.arkaPlan = arkaPlan;
+if (WEB) window.addEventListener('resize', () => setTimeout(() => { if (S.ekran === 'menu') yanIkonYeri(); }, 60));
 window.webSes = function (acik) {
   WEB_SESSIZ = !acik;
   try {
