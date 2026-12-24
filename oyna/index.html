@@ -2940,6 +2940,15 @@ function yanIkonYeri() {
 }
 function maxLogoYerlestir() {
   const yer = document.querySelector('.max-logo'); if (!yer || !ASSET.video.maxLogo1) return;
+  if (WEB && /^Apple/.test(navigator.vendor || '')) {
+    if (!MAX_LOGO) {
+      MAX_LOGO = document.createElement('div'); MAX_LOGO.className = 'max-logo-ic'; MAX_LOGO._k = 1;
+      const im = document.createElement('img'); im.className = 'max-logo-video on'; im.alt = ''; im.style.objectFit = 'contain'; im.style.objectPosition = '50% 100%'; im.src = ASSET.anim.bekle; MAX_LOGO.appendChild(im);
+      let t = null; MAX_LOGO._oynat = (k) => { clearTimeout(t); MAX_LOGO._k = k; im.src = k === 1 ? ASSET.anim.bekle : ASSET.anim.sevinc; if (k !== 1) t = setTimeout(() => MAX_LOGO._oynat(1), 2200); };
+    }
+    if (MAX_LOGO.parentNode !== yer) yer.appendChild(MAX_LOGO);
+    return;
+  }
   if (!MAX_LOGO) {
     MAX_LOGO = document.createElement('div'); MAX_LOGO.className = 'max-logo-ic';
     const v = (k) => MAX_LOGO.querySelector('video[data-k="' + k + '"]');
@@ -5991,6 +6000,10 @@ function arkaPlan(gizli, kaynak) {
   } catch (e) {}
 }
 window.arkaPlan = arkaPlan;
+if (WEB && !WEB_H) {
+  const st = document.createElement('style'); st.textContent = 'body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } input, textarea { -webkit-user-select: text !important; user-select: text !important; }'; document.head.appendChild(st);
+  document.addEventListener('contextmenu', (e) => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
+}
 window.webSes = function (acik) {
   WEB_SESSIZ = !acik;
   try {
