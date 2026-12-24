@@ -1443,11 +1443,11 @@ body.ekran-oyun .ilerleme, body.ekran-oyun .bulunan-panel, body.ekran-oyun .ikon
 .max-logo { bottom: 24%; width: clamp(150px, 42vw, 210px); }
 .menu-yan { top: var(--yan-ust, calc(max(14px, env(safe-area-inset-top)) + 330px)); gap: 6px; }
 
-/* web ana menüsü */
-.web-menu .logo-sahne.maxli { padding-top: 0; margin-top: 0; }
-.web-logo { display: block; width: 240px; height: auto; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
-.web-menu .max-logo { bottom: auto; aspect-ratio: auto; }
-.web-menu .menu-ekran .logo-blok { margin: 0; }
+/* v82: ana menüde gerçek logo */
+.logolu-menu .logo-sahne.maxli { padding-top: 0; margin-top: 0; }
+.menu-logo-img { display: block; width: 240px; height: auto; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
+.logolu-menu .max-logo { bottom: auto; aspect-ratio: auto; }
+.logolu-menu .menu-ekran .logo-blok { margin: 0; }
 </style>
 
 <div class="app" id="app"></div>
@@ -1994,7 +1994,7 @@ let WEB_SESSIZ = false;
 const KAYIT_HEDIYE = 250;       // kayıt olana bir kez jeton (yer tutucu miktar)
 const BOS_EN_COK = 4;           // panelde bir satırda gösterilen boş yuva sayısı
 const SURUM = '0.9';
-const OYUN_SURUM = 'v81';
+const OYUN_SURUM = 'v82';
 const YONETICI_KOD = '7238';
 // Yönetici modu yalnızca Çağrı'nın Google hesabıyla açılır (e-posta düz yazılmaz, özeti tutulur).
 const YON_IZ = ['1c3j8x0'];
@@ -2905,26 +2905,28 @@ function bitisVideo() {
 // v69b: logo Max'i kalıcı öğe (yeniden çizimde durmasın): 1. klip (oturuyor) döner; arada 2. (saklanıp çıkıyor) ya da 3. (kitap okuyor) girer.
 let MAX_LOGO = null;
 // Yan ikonlar logonun bittiği yerin hemen altından başlasın; OYNA düğmesine taşarsa yukarı sıkışmasın, aralık daralsın.
-function webMenuYeri() {
-  const im = document.querySelector('.web-logo'), oyna = document.querySelector('.menu-oyna'), sahne = document.querySelector('.logo-sahne'), kok = im && im.closest('.ekran');
+function menuYeri() {
+  const im = document.querySelector('.menu-logo-img'), oyna = document.querySelector('.menu-oyna'), sahne = document.querySelector('.logo-sahne'), kok = im && im.closest('.ekran');
   if (!im || !oyna || !kok) return false;
-  document.body.classList.add('web-menu');
+  document.body.classList.add('logolu-menu');
   im.style.height = im.style.width = '10px'; { const m0 = document.querySelector('.max-logo'); if (m0) { m0.style.height = '10px'; m0.style.top = '0'; } } // ölçerken yer kaplamasınlar
   // Yakınlaştırılmış sayfada (tablet, büyük ekran) da doğru olsun diye ölçüler ekranın kendi birimine çevrilir.
   const kr = kok.getBoundingClientRect(), z = kr.height / kok.offsetHeight || 1, ust = (sahne.getBoundingClientRect().top - kr.top) / z, sinir = (oyna.getBoundingClientRect().top - kr.top) / z;
   const sol = document.querySelector('.menu-yan.sol'), ikon = sol.offsetHeight, oran = (im.naturalHeight / im.naturalWidth) || (770 / 900);
   const bos = sinir - ust - ikon - 26; // logoya kalan yükseklik
-  const h = Math.max(110, Math.min(bos, kok.offsetWidth * .86 * oran, 330));
+  const dar = bos < 112; // çok kısa ekran (katlanır telefonun kapağı): simgeler logonun iki yanına çıkar, Max gizlenir
+  const h = dar ? Math.max(70, Math.min(sinir - ust - 12, (kok.offsetWidth - 150) * oran)) : Math.min(bos, kok.offsetWidth * .86 * oran, 330);
   im.style.height = h + 'px'; im.style.width = (h / oran) + 'px';
-  const alt = ust + h + 12;
-  const o = Math.min(1, Math.max(.6, (sinir - 8 - alt) / ikon));
+  const alt = dar ? ust : ust + h + 12;
+  const o = Math.min(1, Math.max(.5, (sinir - 8 - alt) / ikon));
   document.querySelectorAll('.menu-yan').forEach((n) => { n.style.setProperty('--yan-ust', alt + 'px'); n.style.transformOrigin = 'top center'; n.style.transform = o < 1 ? 'scale(' + o.toFixed(3) + ')' : ''; });
   const m = document.querySelector('.max-logo');
-  if (m) { const mh = Math.min(sinir - alt + 14, 300, (kok.offsetWidth - 150) * 1.2); m.style.height = mh + 'px'; m.style.width = (mh / 1.2) + 'px'; m.style.top = (sinir - mh + 6 - ust) + 'px'; }
+  if (m) m.style.visibility = dar ? 'hidden' : '';
+  if (m && !dar) { const mh = Math.min(sinir - alt + 14, 300, (kok.offsetWidth - 150) * 1.2); m.style.height = mh + 'px'; m.style.width = (mh / 1.2) + 'px'; m.style.top = (sinir - mh + 6 - ust) + 'px'; }
   return true;
 }
 function yanIkonYeri() {
-  if (WEB && webMenuYeri()) { const im = document.querySelector('.web-logo'); if (!im.complete) im.addEventListener('load', webMenuYeri, { once: true }); return; }
+  if (menuYeri()) { const im = document.querySelector('.menu-logo-img'); if (!im.complete) im.addEventListener('load', menuYeri, { once: true }); return; }
   const logo = document.querySelector('.logo-sahne .menu-logo'), ek = document.querySelector('.ekran-menu, .menu') || document.body;
   if (!logo) return;
   const kok = logo.closest('.ekran') || document.documentElement, ust = kok.getBoundingClientRect().top;
@@ -2973,7 +2975,7 @@ function ekranMenu() {
     ${menuArka()}${menuCanli()}
     <div class="ust"><button class="profil-btn av-mini yan-profil" data-a="git" data-s="profil" aria-label="Profil ve istatistikler"><img src="${avatarSrc()}" alt=""></button>${jetonRozet()}${kumbaraRozet()}<span class="bosluk"></span>${window.ReactNativeWebView && YEREL_BILGI.cevrimici === false ? '<span class="cevrimdisi" title="İnternet yok; oyun çevrimdışı oynanıyor">Çevrimdışı</span>' : ''}${hakRozet()}</div>
     <div class="menu-orta">
-      <div class="logo-sahne${ASSET.video && ASSET.video.maxLogo1 ? ' maxli' : ''}">${ASSET.video && ASSET.video.maxLogo1 ? `<div class="max-logo" data-a="maxDokun"></div>` : ''}<div class="logo-blok menu-logo" role="img" aria-label="${OYUN_ADI}">${WEB && ASSET.img['logo-kb'] ? `<img class="web-logo" src="${(yilbasiMi() && ASSET.img['yb-logo']) || ASSET.img['logo-kb']}" alt="">` : '<div class="logo-yazi"><span>KELİME</span><span>BEKÇİLERİ</span></div>'}</div></div>
+      <div class="logo-sahne${ASSET.video && ASSET.video.maxLogo1 ? ' maxli' : ''}">${ASSET.video && ASSET.video.maxLogo1 ? `<div class="max-logo" data-a="maxDokun"></div>` : ''}<div class="logo-blok menu-logo" role="img" aria-label="${OYUN_ADI}">${ASSET.img['logo-kb'] ? `<img class="menu-logo-img" src="${(yilbasiMi() && ASSET.img['yb-logo']) || ASSET.img['logo-kb']}" alt="">` : '<div class="logo-yazi"><span>KELİME</span><span>BEKÇİLERİ</span></div>'}</div></div>
       ${ASSET.video && ASSET.video.maxMenu && !(ASSET.video.maxLogo1) ? `<div class="max-pencere" data-a="maxDokun"><video id="max-menu-video" src="${ASSET.video.maxMenu}" autoplay muted loop playsinline aria-hidden="true"></video></div>` : ''}
     </div>
     <nav class="menu-yan sol" aria-label="Menü">
@@ -5989,7 +5991,6 @@ function arkaPlan(gizli, kaynak) {
   } catch (e) {}
 }
 window.arkaPlan = arkaPlan;
-if (WEB) window.addEventListener('resize', () => setTimeout(() => { if (S.ekran === 'menu') yanIkonYeri(); }, 60));
 window.webSes = function (acik) {
   WEB_SESSIZ = !acik;
   try {
@@ -5997,6 +5998,7 @@ window.webSes = function (acik) {
     else if (!ARKADA) { sesAc(); muzikGuncelle(); }
   } catch (e) {}
 };
+window.addEventListener('resize', () => setTimeout(() => { if (S.ekran === 'menu') yanIkonYeri(); }, 60));
 document.addEventListener('visibilitychange', () => {
   arkaPlan(document.hidden);
   const o = S.oyun;
