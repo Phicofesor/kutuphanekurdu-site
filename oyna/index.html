@@ -1994,7 +1994,7 @@ let WEB_SESSIZ = false;
 const KAYIT_HEDIYE = 250;       // kayıt olana bir kez jeton (yer tutucu miktar)
 const BOS_EN_COK = 4;           // panelde bir satırda gösterilen boş yuva sayısı
 const SURUM = '0.9';
-const OYUN_SURUM = 'v82';
+const OYUN_SURUM = 'v83';
 const YONETICI_KOD = '7238';
 // Yönetici modu yalnızca Çağrı'nın Google hesabıyla açılır (e-posta düz yazılmaz, özeti tutulur).
 const YON_IZ = ['1c3j8x0'];
@@ -2028,15 +2028,24 @@ function bulutGonder() { clearTimeout(bulutZaman); bulutZaman = null; if (!hesap
 function bulutPlanla() { if (!hesapAcik() || !girisli() || bulutZaman) return; bulutZaman = setTimeout(bulutGonder, 20000); }
 // v81 (24 Aralık 2026): aynı hesap telefonda ve web'de oynanabiliyor. Kaydın özeti (imza) sayesinde "burada gönderilmemiş ilerleme var mı" anlaşılır.
 const IMZA_DISI = { kayitZaman: 1, bulutSon: 1, hak: 1, hakZaman: 1, hesap: 1, sahip: 1, donem: 1 };
-function duzYaz(v) { if (v === null || typeof v !== 'object') return JSON.stringify(v) || 'null'; if (Array.isArray(v)) return '[' + v.map(duzYaz).join() + ']'; return '{' + Object.keys(v).sort().map((k) => (v[k] === undefined ? '' : k + ':' + duzYaz(v[k]))).join() + '}'; }
+function duzYaz(v) { if (v === null || typeof v !== 'object') return JSON.stringify(v) || 'null'; if (Array.isArray(v)) return '[' + v.map(duzYaz).join() + ']'; return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => k + ':' + duzYaz(v[k])).join() + '}'; }
 function kayitImza(p) { const o = {}; Object.keys(p).forEach((k) => { if (!IMZA_DISI[k]) o[k] = p[k]; }); const t = duzYaz(o); let x = 5381; for (let i = 0; i < t.length; i++) x = (Math.imul(x, 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(36) + '.' + t.length; }
 // Hesap başka cihazda ilerlemişse: buluttaki kayıt daha ileri ya da eşitse ve burada gönderilmemiş ilerleme yoksa kendiliğinden alınır; değilse oyuncuya sorulur.
+// v83: boş ya da geçersiz bulut kaydı ({} gibi, bölüm alanı "en" olmayan) hiç alınmaz.
+const bulutGecerli = (b) => !!(b && b.veri && typeof b.veri === 'object' && b.veri.en && typeof b.veri.en === 'object');
+let bulutSira = 0; // daha yeni bir bulut kaydı gelirse eskisi için beklemek bırakılır
 window.bulutGeldi = (b, kirli, tamam) => {
-  if (!b || !b.veri || typeof b.veri !== 'object') { tamam(false); return; }
-  const sessiz = !kirli && (b.seviye || 0) >= ilerlemeSeviye();
-  if ((sessiz ? ['acilis', 'menu', 'ayarlar', 'kitaplik', 'profil', 'magaza'] : ['menu']).indexOf(S.ekran) === -1 || S.pencere) { setTimeout(() => { if (girisli()) window.bulutGeldi(b, kirli, tamam); }, 1500); return; }
-  if (sessiz) { const s = P.sahip; bulutYukle(b); P.sahip = P.sahip || s; kaydet(); tamam(true); ciz(); return; }
-  S.bulutAday = b; S.bulutSahip = P.sahip; S.girisR = { ok: true }; S.girisDonus = null; S.bulutTamam = tamam; S.pencere = 'bulutSec'; ciz();
+  const sira = ++bulutSira;
+  if (!bulutGecerli(b)) { tamam(false); return; }
+  const ilk = kayitImza(P);
+  const dene = () => {
+    kirli = kirli || kayitImza(P) !== ilk; // v83: beklerken yapılan ilerleme de "gönderilmemiş" sayılır
+    const sessiz = !kirli && (b.seviye || 0) >= ilerlemeSeviye();
+    if ((sessiz ? ['acilis', 'menu', 'ayarlar', 'kitaplik', 'profil', 'magaza'] : ['menu']).indexOf(S.ekran) === -1 || S.pencere) { setTimeout(() => { if (girisli() && sira === bulutSira) dene(); }, 1500); return; }
+    if (sessiz) { const s = P.sahip; bulutYukle(b); P.sahip = P.sahip || s; kaydet(); tamam(true); ciz(); return; }
+    S.bulutAday = b; S.bulutSahip = P.sahip; S.girisR = { ok: true }; S.girisDonus = null; S.bulutTamam = tamam; S.pencere = 'bulutSec'; ciz();
+  };
+  dene();
 };
 // Telefon uygulaması açılışta buluttaki kaydı ve son bildiği özeti gönderir (hesap.ts bulutEsitle).
 let bulutBakiliyor = '';
@@ -2080,7 +2089,7 @@ const girisIsle = (r) => {
   S.girisBekle = null;
   if (!r || !r.ok) { if (r && r.hata !== 'iptal') mesaj(GIRIS_HATA[r && r.hata] || 'Giriş yapılamadı. Biraz sonra tekrar dene.', 'kotu'); ciz(); return; }
   const id = String(r.id || ''); const sahip = String(P.sahip || '');
-  const yerel = ilerlemeSeviye(); const b = r.bulut; const bulutVar = !!(b && b.veri && typeof b.veri === 'object') && !(sifirDonemi() && b.veri.donem !== SIFIR_DONEM);
+  const yerel = ilerlemeSeviye(); const b = r.bulut; const bulutVar = bulutGecerli(b) && !(sifirDonemi() && b.veri.donem !== SIFIR_DONEM);
   P.hesap = { tur: r.tur, eposta: r.eposta || '' };
   S.adOneri = String(r.ad || '').replace(/[<>&"]/g, '').slice(0, 16);
   S.girisR = r;
